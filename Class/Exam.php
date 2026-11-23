@@ -21,5 +21,15 @@ class Exam extends Database {
         }
         return json_encode($exams);
     }
+
+    public function updateExam($exam_id, $title, $course, $start_time, $end_time) {
+        $stmt = $this->conn->prepare("UPDATE exams SET title = ?, course = ?, start_time = ?, end_time = ? WHERE exam_id = ?");
+        $stmt->bind_param("ssssi", $title, $course, $start_time, $end_time, $exam_id);
+
+        if($stmt->execute()) {
+            return json_encode(['success' => true, 'message' => 'Exam updated successfully']);
+        }
+        return json_encode(['success' => false, 'message' => 'Failed to update exam']);
+    }
 }
 ?>

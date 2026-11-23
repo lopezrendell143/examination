@@ -1,14 +1,8 @@
 <?php
 require_once 'Database.php';
 
-class Result {
-    private $conn;
+class Result extends Database {
     private $table = 'results';
-
-    public function __construct() {
-        $db = new Database();
-        $this->conn = $db->connect();
-    }
 
     public function addResult($user_id, $exam_id, $score) {
         $user_id = intval($user_id);
@@ -22,20 +16,27 @@ class Result {
             ]);
         }
 
-        $sql = "INSERT INTO {$this->table} (user_id, exam_id, score) VALUES (:user_id, :exam_id, :score)";
-        $stmt = $this->conn->prepare($sql);
-        $stmt->bindParam(':user_id', $user_id, PDO::PARAM_INT);
-        $stmt->bindParam(':exam_id', $exam_id, PDO::PARAM_INT);
-        $stmt->bindParam(':score', $score, PDO::PARAM_INT);
-
-        if ($stmt->execute()) {
+        $stmt = $this->conn->prepare("INSERT INTO {$this->table} (user_id, exam_id, score) VALUES (?, ?, ?)");
+        if (!$stmt) {
             return json_encode([
-                'success' => true,
-                'message' => 'Result saved successfully',
-                'result_id' => $this->conn->lastInsertId()
+                'success' => false,
+                'message' => 'Failed to prepare statement'
             ]);
         }
 
+        $stmt->bind_param("iii", $user_id, $exam_id, $score);
+
+        if ($stmt->execute()) {
+            $insertId = $this->conn->insert_id;
+            $stmt->close();
+            return json_encode([
+                'success' => true,
+                'message' => 'Result saved successfully',
+                'result_id' => $insertId
+            ]);
+        }
+
+        $stmt->close();
         return json_encode([
             'success' => false,
             'message' => 'Failed to save result'
@@ -49,9 +50,14 @@ class Result {
                 LEFT JOIN users u ON r.user_id = u.user_id
                 LEFT JOIN exams e ON r.exam_id = e.exam_id
                 ORDER BY r.submitted_at DESC, r.result_id DESC";
-        $stmt = $this->conn->prepare($sql);
-        $stmt->execute();
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $result = $this->conn->query($sql);
+        $rows = [];
+
+        if ($result) {
+            while ($row = $result->fetch_assoc()) {
+                $rows[] = $row;
+            }
+        }
 
         return json_encode([
             'success' => true,
